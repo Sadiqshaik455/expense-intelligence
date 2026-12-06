@@ -1,15 +1,13 @@
 import os
-import mysql.connector
-from dotenv import load_dotenv
 
-# 1. Load variables from the .env file into Python's environment
-load_dotenv()
+import mysql.connector
+
 
 def get_connection():
-    # 2. Read each credential safely and open a MySQL connection
     return mysql.connector.connect(
-        host=os.getenv("DB_HOST"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD"),
-        database=os.getenv("DB_NAME")
+        host=os.getenv("MYSQL_HOST", "localhost"),
+        port=int(os.getenv("MYSQL_PORT", "3306")),
+        user=os.getenv("MYSQL_USER", "root"),
+        password=os.getenv("MYSQL_PASSWORD", ""),
+        database=os.getenv("MYSQL_DATABASE", "expense_intelligence"),
     )
