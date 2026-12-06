@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block content %}
+<div class="welcome-row">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> YOUR MONEY, IN FOCUS</div>
+        <h1>Good money habits<br><span>start with clarity.</span></h1>
+        <p class="welcome-copy">Here’s your financial snapshot for {{ month_label }}.</p>
+    </div>
+    <form class="month-picker" method="get" action="{{ url_for('dashboard') }}">
+        <label for="month">Reporting period</label>
+        <input id="month" name="month" type="month" value="{{ month }}">
+        <button class="button button-dark" type="submit">View month <span>→</span></button>
+    </form>
+</div>
+
+<section class="summary-grid" aria-label="Monthly financial summary">
+    <article class="summary-card balance-card">
+        <div class="card-top"><span class="card-label">TOTAL SPENT</span><span class="card-icon purple">↗</span></div>
+        <div class="metric">{{ total_spent|money }}</div>
+        <div class="metric-note"><span class="note-dot violet"></span>{{ expenses|length }} transactions this month</div>
+        <div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </article>
+    <article class="summary-card">
+        <div class="card-top"><span class="card-label">MONTHLY INCOME</span><span class="card-icon green">↙</span></div>
+        <div class="metric">{{ total_income|money }}</div>
+        <div class="metric-note"><span class="note-dot green-dot"></span>{{ incomes|length }} income entries</div>
+        <div class="card-foot">Essential <strong>{{ essential_spent|money }}</strong></div>
+    </article>
+    <article class="summary-card">
+        <div class="card-top"><span class="card-label">DISCRETIONARY</span><span class="card-icon amber">✳</span></div>
+        <div class="metric">{{ discretionary_spent|money }}</div>
+        <div class="metric-note"><span class="note-dot amber-dot"></span>Flexible spending this month</div>
+        <div class="card-foot">Of your total spending <strong>{{ ((discretionary_spent / total_spent * 100) if total_spent else 0)|round|int }}%</strong></div>
+    </article>
+    <article class="summary-card">
+        <div class="card-top"><span class="card-label">BUDGET REMAINING</span><span class="card-icon blue">◎</span></div>
+        <div class="metric {% if remaining_budget < 0 %}negative{% endif %}">{{ remaining_budget|money }}</div>
+        <div class="metric-note"><span class="note-dot blue-dot"></span>After 20% savings & buffer</div>
+        <div class="card-foot">80% spendable <strong>{{ spendable_budget|money }}</strong></div>
+    </article>
+</section>
+
+<section class="content-grid">
+    <article class="panel budget-panel">
+        <div class="panel-heading">
+            <div><div class="eyebrow small-eyebrow">YOUR PLAN</div><h2>Budget check</h2></div>
+            <span class="status-pill {% if remaining_budget >= 0 %}on-track{% else %}over-budget{% endif %}">
+                <span></span>{% if remaining_budget >= 0 %}On track{% else %}Over budget{% endif %}
+            </span>
+        </div>
+        <p class="panel-description">Keep spending within 80% of your income and make room for savings.</p>
+        <div class="budget-amounts"><span>Spent <strong>{{ total_spent|money }}</strong></span><span>Limit <strong>{{ spendable_budget|money }}</strong></span></div>
+        <div class="progress-track"><div class="progress-fill {% if remaining_budget < 0 %}fill-over{% endif %}" style="width: {{ budget_percent }}%"></div></div>
+        <div class="budget-legend"><span><i class="legend-dot"></i>{{ budget_percent|round|int }}% of spendable budget used</span><span>80% allocated</span></div>
+        <div class="savings-strip">
+            <div class="savings-icon">✦</div>
+            <div><strong>Build your safety net</strong><p>Set aside 15% for savings and 5% as a buffer.</p></div>
+            <span class="savings-arrow">→</span>
+        </div>
+    </article>
+
+    <article class="panel category-panel" id="insights">
+        <div class="panel-heading">
+            <div><div class="eyebrow small-eyebrow">WHERE IT GOES</div><h2>Spending by category</h2></div>
+            <span class="panel-kebab" aria-hidden="true">···</span>
+        </div>
+        {% if categories %}
+        <div class="category-list">
+            {% for category in categories[:5] %}
+            <div class="category-item">
+                <div class="category-title"><span class="category-bullet bullet-{{ loop.index }}"></span><strong>{{ category.category }}</strong><span>{{ category.total|money }}</span></div>
+                <div class="category-track"><div class="category-fill fill-{{ loop.index }}" style="width: {{ category.percent }}%"></div></div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-chart"><div class="empty-icon">◌</div><strong>Your spending story starts here</strong><p>Add an expense to see your category breakdown.</p></div>
+        {% endif %}
+    </article>
+</section>
+
+<section class="content-grid lower-grid">
+    <article class="panel transactions-panel" id="transactions">
+        <div class="panel-heading transaction-heading">
+            <div><div class="eyebrow small-eyebrow">RECENT ACTIVITY</div><h2>Transactions <span class="count-badge">{{ expenses|length }}</span></h2></div>
+            <span class="subtle-period">{{ month_label }}</span>
+        </div>
+        {% if expenses %}
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>TRANSACTION</th><th>DATE</th><th>TYPE</th><th>PAYMENT</th><th class="amount-col">AMOUNT</th><th></th></tr></thead>
+                <tbody>
+                    {% for expense in expenses %}
+                    <tr>
+                        <td><div class="transaction-name"><span class="transaction-icon icon-{{ loop.index % 4 }}">{{ expense.category[:1]|upper }}</span><span><strong>{{ expense.description or expense.category }}</strong><small>{{ expense.category }}</small></span></div></td>
+                        <td class="date-cell">{{ expense.expense_date.strftime("%b %d") }}</td>
+                        <td><span class="type-tag {% if expense.expense_type == 'Essential' %}essential-tag{% else %}flexible-tag{% endif %}">{{ expense.expense_type }}</span></td>
+                        <td class="payment-cell">{{ expense.payment_method }}</td>
+                        <td class="amount-col amount-cell">− {{ expense.amount|money }}</td>
+                        <td class="row-actions">
+                            <a class="edit-link" href="{{ url_for('edit_expense_page', expense_id=expense.id, month=month) }}">Edit</a>
+                            <form method="post" action="{{ url_for('remove_expense', expense_id=expense.id) }}">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="month" value="{{ month }}">
+                                <button class="delete-link" type="submit" aria-label="Delete {{ expense.category }} expense">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-table"><div class="empty-icon">↗</div><strong>No transactions for {{ month_label }}</strong><p>Add your first expense using the form.</p></div>
+        {% endif %}
+    </article>
+
+    <div class="forms-column">
+        <article class="panel form-panel">
+            <div class="panel-heading form-heading"><div><div class="eyebrow small-eyebrow">KEEP IT CURRENT</div><h2>Add an expense</h2></div><span class="form-plus">＋</span></div>
+            <form method="post" action="{{ url_for('create_expense') }}" class="data-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <div class="form-row">
+                    <label>Amount<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label>
+                    <label>Date<input name="expense_date" type="date" value="{{ today }}" required></label>
+                </div>
+                <label>Category<input name="category" type="text" maxlength="100" placeholder="e.g. Groceries" required></label>
+                <div class="form-row">
+                    <label>Type<select name="expense_type" required>{% for type in expense_types %}<option value="{{ type }}">{{ type }}</option>{% endfor %}</select></label>
+                    <label>Payment<select name="payment_method" required>{% for method in payment_methods %}<option value="{{ method }}">{{ method }}</option>{% endfor %}</select></label>
+                </div>
+                <label>Description <span class="optional">(optional)</span><input name="description" type="text" maxlength="255" placeholder="What was it for?"></label>
+                <button class="button button-primary full-button" type="submit">Save expense <span>→</span></button>
+            </form>
+        </article>
+        <article class="panel form-panel income-form-panel">
+            <div class="panel-heading form-heading"><div><div class="eyebrow small-eyebrow">INCOME TRACKER</div><h2>Add income</h2></div><span class="form-plus income-plus">＋</span></div>
+            <form method="post" action="{{ url_for('create_income') }}" class="data-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="month" value="{{ month }}">
+                <div class="form-row">
+                    <label>Amount<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label>
+                    <label>Date<input name="income_date" type="date" value="{{ today }}" required></label>
+                </div>
+                <label>Source<input name="source" type="text" maxlength="100" placeholder="e.g. Salary" required></label>
+                <label>Description <span class="optional">(optional)</span><input name="description" type="text" maxlength="255" placeholder="Add a note"></label>
+                <button class="button button-income full-button" type="submit">Save income <span>→</span></button>
+            </form>
+        </article>
+        {% if incomes %}
+        <article class="panel income-list-panel">
+            <div class="panel-heading"><div><div class="eyebrow small-eyebrow">MONEY IN</div><h2>Income entries</h2></div></div>
+            {% for income in incomes[:3] %}
+            <div class="income-entry"><span class="income-entry-icon">↙</span><span><strong>{{ income.income_source }}</strong><small>{{ income.income_date.strftime("%b %d") }}</small></span><b>+ {{ income.amount|money }}</b></div>
+            {% endfor %}
+        </article>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}
