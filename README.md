@@ -10,6 +10,39 @@ Unlike a basic expense tracker that only records transactions, this project aims
 
 The project is being developed incrementally, with new features and technologies added as development progresses.
 
+## Local Setup
+
+Install the dependencies with `pip install -r requirements.txt`, then make sure your MySQL server is running and the `expense_intelligence` database is available. The backend connects to `localhost:3306` by default. Configure a different server or credentials with the `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD`, and `MYSQL_DATABASE` environment variables.
+
+For example, in PowerShell, set the password for the current terminal session and start the CLI from the project directory:
+
+```powershell
+$env:MYSQL_PASSWORD = "your-mysql-password"
+python -m backend.main
+```
+
+Start the web dashboard from the project directory with:
+
+```powershell
+$env:MYSQL_PASSWORD = "your-mysql-password"
+python -m frontend.app
+```
+
+Then open `http://127.0.0.1:5000`. The frontend uses server-rendered HTML and CSS forms for expense and income entry, monthly summaries, and expense editing/deletion. Keep the web server bound to localhost unless you add production-grade authentication and deployment protections.
+
+Create the database and tables before starting the CLI. From the project directory, run the SQL scripts in order:
+
+```powershell
+mysql -u root -p < database\01_create_database.sql
+mysql -u root -p < database\02_create_tables.sql
+mysql -u root -p < database\03_insert_categories.sql
+mysql -u root -p < database\04_sample_data.sql
+```
+
+You can omit `04_sample_data.sql` if you do not want sample records.
+
+Do not store database passwords in source files. If a password previously committed or shared in source is real, rotate it and use the environment variable instead.
+
 ## Project Objectives
 
 - Record and organize daily expenses.
