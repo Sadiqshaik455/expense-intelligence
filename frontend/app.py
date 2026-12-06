@@ -1,0 +1,292 @@
+"""Server-rendered SpendWise web application."""
+
+import os
+import secrets
+import hmac
+from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
+
+from flask import (
+    Flask,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+from backend.db import get_connection
+from backend.expenses import (
+    add_expense,
+    delete_expense,
+    get_expense_by_id,
+    update_expense,
+)
+from backend.income import add_income, get_income_by_month
+
+
+app = Flask(__name__)
+app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
+PAYMENT_METHODS = ("Cash", "UPI", "Card", "Other")
+EXPENSE_TYPES = ("Essential", "Non-Essential")
+
+
+@app.context_processor
+def inject_csrf_token():
+    def csrf_token():
+        if "_csrf_token" not in session:
+            session["_csrf_token"] = secrets.token_urlsafe(32)
+        return session["_csrf_token"]
+
+    return {"csrf_token": csrf_token}
+
+
+@app.before_request
+def protect_form_submissions():
+    if request.method == "POST":
+        expected = session.get("_csrf_token", "")
+        provided = request.form.get("_csrf_token", "")
+        if not expected or not hmac.compare_digest(expected, provided):
+            abort(400, description="Invalid or missing form security token.")
+
+
+def selected_month():
+    """Parse the selected month, falling back to the current month."""
+    raw_month = request.args.get("month", "")
+    try:
+        return datetime.strptime(raw_month, "%Y-%m").date().replace(day=1)
+    except ValueError:
+        return date.today().replace(day=1)
+
+
+def month_bounds(month_start):
+    if month_start.month == 12:
+        next_month = date(month_start.year + 1, 1, 1)
+    else:
+        next_month = date(month_start.year, month_start.month + 1, 1)
+    return month_start, next_month
+
+
+def parse_amount(raw_value):
+    try:
+        amount = Decimal(raw_value)
+    except (InvalidOperation, TypeError):
+        raise ValueError("Enter a valid amount.") from None
+    if not amount.is_finite() or amount <= 0:
+        raise ValueError("Amount must be greater than zero.")
+    return amount
+
+
+def expense_form_values():
+    amount = parse_amount(request.form.get("amount", "").strip())
+    category = request.form.get("category", "").strip()
+    description = request.form.get("description", "").strip()
+    expense_type = request.form.get("expense_type", "")
+    expense_date = request.form.get("expense_date", "")
+    payment_method = request.form.get("payment_method", "")
+
+    if not category:
+        raise ValueError("Enter a category.")
+    if len(category) > 100:
+        raise ValueError("Category must be 100 characters or fewer.")
+    if expense_type not in EXPENSE_TYPES:
+        raise ValueError("Choose a valid expense type.")
+    if payment_method not in PAYMENT_METHODS:
+        raise ValueError("Choose a valid payment method.")
+    if len(description) > 255:
+        raise ValueError("Description must be 255 characters or fewer.")
+    try:
+        parsed_date = date.fromisoformat(expense_date)
+    except ValueError:
+        raise ValueError("Choose a valid expense date.") from None
+
+    normalized_type = "essential" if expense_type == "Essential" else "discretionary"
+    return amount, category, normalized_type, description, parsed_date, payment_method
+
+
+@app.template_filter("money")
+def money(value):
+    return f"₹{float(value or 0):,.2f}"
+
+
+@app.get("/")
+def dashboard():
+    month_start = selected_month()
+    start_date, end_date = month_bounds(month_start)
+
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT
+                e.expense_id AS id,
+                e.amount,
+                c.category_name AS category,
+                c.category_type AS expense_type,
+                e.description,
+                e.expense_date,
+                e.payment_method
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE e.expense_date >= %s AND e.expense_date < %s
+            ORDER BY e.expense_date DESC, e.expense_id DESC
+            """,
+            (start_date, end_date),
+        )
+        expenses = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT c.category_name AS category, SUM(e.amount) AS total
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE e.expense_date >= %s AND e.expense_date < %s
+            GROUP BY c.category_id, c.category_name
+            ORDER BY total DESC
+            """,
+            (start_date, end_date),
+        )
+        categories = cursor.fetchall()
+    finally:
+        cursor.close()
+        conn.close()
+
+    incomes = get_income_by_month(start_date, end_date)
+    total_spent = sum((row["amount"] for row in expenses), Decimal("0"))
+    essential_spent = sum(
+        (row["amount"] for row in expenses if row["expense_type"] == "Essential"),
+        Decimal("0"),
+    )
+    discretionary_spent = total_spent - essential_spent
+    total_income = sum((row["amount"] for row in incomes), Decimal("0"))
+    spendable_budget = total_income * Decimal("0.80")
+    remaining_budget = spendable_budget - total_spent
+    budget_percent = (
+        min(100, max(0, float(total_spent / spendable_budget * 100)))
+        if spendable_budget > 0
+        else 0
+    )
+    for category in categories:
+        category["percent"] = (
+            float(category["total"] / total_spent * 100) if total_spent else 0
+        )
+    return render_template(
+        "dashboard.html",
+        month=month_start.strftime("%Y-%m"),
+        month_label=month_start.strftime("%B %Y"),
+        today=date.today().isoformat(),
+        expenses=expenses,
+        incomes=incomes,
+        categories=categories,
+        total_spent=total_spent,
+        essential_spent=essential_spent,
+        discretionary_spent=discretionary_spent,
+        total_income=total_income,
+        spendable_budget=spendable_budget,
+        remaining_budget=remaining_budget,
+        budget_percent=budget_percent,
+        expense_types=EXPENSE_TYPES,
+        payment_methods=PAYMENT_METHODS,
+    )
+
+
+@app.post("/expenses")
+def create_expense():
+    try:
+        amount, category, expense_type, description, expense_date, payment_method = (
+            expense_form_values()
+        )
+        add_expense(
+            amount,
+            category,
+            expense_type,
+            description,
+            expense_date,
+            payment_method,
+        )
+        flash("Expense saved.", "success")
+    except ValueError as error:
+        flash(str(error), "error")
+    return redirect(url_for("dashboard", month=request.form.get("month", "")))
+
+
+@app.route("/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
+def edit_expense_page(expense_id):
+    expense = get_expense_by_id(expense_id)
+    if expense is None:
+        flash("That expense could not be found.", "error")
+        return redirect(url_for("dashboard"))
+
+    if request.method == "POST":
+        try:
+            amount, category, expense_type, description, expense_date, payment_method = (
+                expense_form_values()
+            )
+            updated = update_expense(
+                expense_id,
+                amount,
+                category,
+                expense_type,
+                description,
+                expense_date,
+                payment_method,
+            )
+            if updated:
+                flash("Expense updated.", "success")
+            else:
+                flash("That expense could not be found.", "error")
+            return redirect(
+                url_for("dashboard", month=request.form.get("month", ""))
+            )
+        except ValueError as error:
+            flash(str(error), "error")
+
+    return render_template(
+        "edit_expense.html",
+        expense=expense,
+        month=request.args.get("month", date.today().strftime("%Y-%m")),
+        expense_types=EXPENSE_TYPES,
+        payment_methods=PAYMENT_METHODS,
+    )
+
+
+@app.post("/expenses/<int:expense_id>/delete")
+def remove_expense(expense_id):
+    if delete_expense(expense_id):
+        flash("Expense deleted.", "success")
+    else:
+        flash("That expense could not be found.", "error")
+    return redirect(url_for("dashboard", month=request.form.get("month", "")))
+
+
+@app.post("/income")
+def create_income():
+    try:
+        amount = parse_amount(request.form.get("amount", "").strip())
+        source = request.form.get("source", "").strip()
+        description = request.form.get("description", "").strip()
+        try:
+            income_date = date.fromisoformat(request.form.get("income_date", ""))
+        except ValueError:
+            raise ValueError("Choose a valid income date.") from None
+        if not source:
+            raise ValueError("Enter an income source.")
+        if len(source) > 100:
+            raise ValueError("Income source must be 100 characters or fewer.")
+        if len(description) > 255:
+            raise ValueError("Description must be 255 characters or fewer.")
+        add_income(amount, source, income_date, description)
+        flash("Income saved.", "success")
+    except ValueError as error:
+        flash(str(error) or "Choose a valid income date.", "error")
+    return redirect(url_for("dashboard", month=request.form.get("month", "")))
+
+
+if __name__ == "__main__":
+    app.run(
+        host=os.getenv("WEB_HOST", "127.0.0.1"),
+        port=int(os.getenv("WEB_PORT", "5000")),
+        debug=False,
+    )
