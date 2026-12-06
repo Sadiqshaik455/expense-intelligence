@@ -6,16 +6,45 @@ CRUD operations for managing expenses in the SpendWise MySQL database.
 from backend.db import get_connection
 
 
-def add_expense(amount, category, expense_type, description, expense_date):
+def get_or_create_category(cursor, category, expense_type):
+    """Resolve a category name to category_id, creating it when necessary."""
+    normalized_type = "Essential" if expense_type.lower() == "essential" else "Non-Essential"
+    cursor.execute(
+        "SELECT category_id FROM categories WHERE category_name = %s",
+        (category,),
+    )
+    row = cursor.fetchone()
+    if row:
+        cursor.execute(
+            "UPDATE categories SET category_type = %s WHERE category_id = %s",
+            (normalized_type, row["category_id"]),
+        )
+        return row["category_id"]
+
+    cursor.execute(
+        "INSERT INTO categories (category_name, category_type) VALUES (%s, %s)",
+        (category, normalized_type),
+    )
+    return cursor.lastrowid
+
+
+def add_expense(
+    amount, category, expense_type, description, expense_date, payment_method="Other"
+):
     """Insert a new expense into MySQL and return the created row ID."""
     conn = get_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
     try:
+        category_id = get_or_create_category(cursor, category, expense_type)
         query = """
-            INSERT INTO expenses (amount, category, expense_type, description, expense_date)
+            INSERT INTO expenses
+                (category_id, amount, description, expense_date, payment_method)
             VALUES (%s, %s, %s, %s, %s)
         """
-        cursor.execute(query, (amount, category, expense_type, description, expense_date))
+        cursor.execute(
+            query,
+            (category_id, amount, description, expense_date, payment_method),
+        )
         conn.commit()
         return cursor.lastrowid
     finally:
@@ -29,9 +58,17 @@ def get_all_expenses():
     cursor = conn.cursor(dictionary=True)
     try:
         query = """
-            SELECT id, amount, category, expense_type, description, expense_date
-            FROM expenses
-            ORDER BY expense_date DESC, id DESC
+            SELECT
+                e.expense_id AS id,
+                e.amount,
+                c.category_name AS category,
+                c.category_type AS expense_type,
+                e.description,
+                e.expense_date,
+                e.payment_method
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            ORDER BY e.expense_date DESC, e.expense_id DESC
         """
         cursor.execute(query)
         return cursor.fetchall()
@@ -46,10 +83,18 @@ def get_expenses_by_month(year, month):
     cursor = conn.cursor(dictionary=True)
     try:
         query = """
-            SELECT id, amount, category, expense_type, description, expense_date
-            FROM expenses
-            WHERE YEAR(expense_date) = %s AND MONTH(expense_date) = %s
-            ORDER BY expense_date DESC, id DESC
+            SELECT
+                e.expense_id AS id,
+                e.amount,
+                c.category_name AS category,
+                c.category_type AS expense_type,
+                e.description,
+                e.expense_date,
+                e.payment_method
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE YEAR(e.expense_date) = %s AND MONTH(e.expense_date) = %s
+            ORDER BY e.expense_date DESC, e.expense_id DESC
         """
         cursor.execute(query, (year, month))
         return cursor.fetchall()
@@ -58,23 +103,66 @@ def get_expenses_by_month(year, month):
         conn.close()
 
 
-def update_expense(expense_id, amount, category, expense_type, description, expense_date):
+def get_expense_by_id(expense_id):
+    """Fetch one expense with its category details."""
+    conn = get_connection()
+    cursor = conn.cursor(dictionary=True)
+    try:
+        cursor.execute(
+            """
+            SELECT
+                e.expense_id AS id,
+                e.amount,
+                c.category_name AS category,
+                c.category_type AS expense_type,
+                e.description,
+                e.expense_date,
+                e.payment_method
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE e.expense_id = %s
+            """,
+            (expense_id,),
+        )
+        return cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+
+def update_expense(
+    expense_id,
+    amount,
+    category,
+    expense_type,
+    description,
+    expense_date,
+    payment_method="Other",
+):
     """Update an existing expense by ID. Returns True if a row was updated."""
     conn = get_connection()
-    cursor = conn.cursor()
+    cursor = conn.cursor(dictionary=True)
     try:
+        category_id = get_or_create_category(cursor, category, expense_type)
         query = """
             UPDATE expenses
             SET amount = %s,
-                category = %s,
-                expense_type = %s,
+                category_id = %s,
                 description = %s,
-                expense_date = %s
-            WHERE id = %s
+                expense_date = %s,
+                payment_method = %s
+            WHERE expense_id = %s
         """
         cursor.execute(
             query,
-            (amount, category, expense_type, description, expense_date, expense_id),
+            (
+                amount,
+                category_id,
+                description,
+                expense_date,
+                payment_method,
+                expense_id,
+            ),
         )
         conn.commit()
         return cursor.rowcount > 0
@@ -88,7 +176,7 @@ def delete_expense(expense_id):
     conn = get_connection()
     cursor = conn.cursor()
     try:
-        query = "DELETE FROM expenses WHERE id = %s"
+        query = "DELETE FROM expenses WHERE expense_id = %s"
         cursor.execute(query, (expense_id,))
         conn.commit()
         return cursor.rowcount > 0
