@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Edit expense{% endblock %}
+{% block page_name %}Edit expense{% endblock %}
+{% block content %}
+<div class="welcome-row edit-welcome">
+    <div>
+        <div class="eyebrow"><span class="eyebrow-line"></span> UPDATE YOUR RECORD</div>
+        <h1>Make a quick<br><span>correction.</span></h1>
+        <p class="welcome-copy">Edit the details below and save your changes.</p>
+    </div>
+</div>
+<section class="panel edit-panel">
+    <div class="panel-heading"><div><div class="eyebrow small-eyebrow">EXPENSE #{{ expense.id }}</div><h2>Edit transaction</h2></div></div>
+    <form method="post" class="data-form edit-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="month" value="{{ month }}">
+        <div class="form-row">
+            <label>Amount<input name="amount" type="number" min="0.01" step="0.01" value="{{ expense.amount }}" required></label>
+            <label>Date<input name="expense_date" type="date" value="{{ expense.expense_date.isoformat() }}" required></label>
+        </div>
+        <label>Category<input name="category" type="text" maxlength="100" value="{{ expense.category }}" required></label>
+        <div class="form-row">
+            <label>Type<select name="expense_type" required>{% for type in expense_types %}<option value="{{ type }}" {% if expense.expense_type == type %}selected{% endif %}>{{ type }}</option>{% endfor %}</select></label>
+            <label>Payment<select name="payment_method" required>{% for method in payment_methods %}<option value="{{ method }}" {% if expense.payment_method == method %}selected{% endif %}>{{ method }}</option>{% endfor %}</select></label>
+        </div>
+        <label>Description <span class="optional">(optional)</span><input name="description" type="text" maxlength="255" value="{{ expense.description or '' }}"></label>
+        <div class="edit-actions">
+            <a class="button button-light" href="{{ url_for('dashboard', month=month) }}">Cancel</a>
+            <button class="button button-primary" type="submit">Save changes <span>→</span></button>
+        </div>
+    </form>
+</section>
+{% endblock %}
