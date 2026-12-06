@@ -13,7 +13,7 @@ CREATE TABLE expenses (
     amount DECIMAL(10,2) NOT NULL,
     description VARCHAR(255),
     expense_date DATE NOT NULL,
-    payment_method ENUM('Cash', 'UPI', 'Card', 'Other') NOT NULL,
+    payment_method ENUM('Cash', 'UPI', 'Card', 'Other') NOT NULL DEFAULT 'Other',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (category_id)
         REFERENCES categories(category_id)
