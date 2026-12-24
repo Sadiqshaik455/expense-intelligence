@@ -19,7 +19,7 @@
     <article class="summary-card balance-card">
         <div class="card-top"><span class="card-label">TOTAL SPENT</span><span class="card-icon purple">↗</span></div>
         <div class="metric">{{ total_spent|money }}</div>
-        <div class="metric-note"><span class="note-dot violet"></span>{{ expenses|length }} transactions this month</div>
+        <div class="metric-note"><span class="note-dot violet"></span>{{ expense_count }} matching transactions</div>
         <div class="mini-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </article>
     <article class="summary-card">
@@ -84,9 +84,29 @@
 <section class="content-grid lower-grid">
     <article class="panel transactions-panel" id="transactions">
         <div class="panel-heading transaction-heading">
-            <div><div class="eyebrow small-eyebrow">RECENT ACTIVITY</div><h2>Transactions <span class="count-badge">{{ expenses|length }}</span></h2></div>
+            <div><div class="eyebrow small-eyebrow">RECENT ACTIVITY</div><h2>Transactions <span class="count-badge">{{ expense_count }}</span></h2></div>
             <span class="subtle-period">{{ month_label }}</span>
         </div>
+        <form class="transaction-filter" method="get" action="{{ url_for('dashboard') }}#transactions">
+            <input type="hidden" name="month" value="{{ month }}">
+            <label>
+                <span class="sr-only">Search transactions</span>
+                <input name="q" type="search" value="{{ search }}" placeholder="Search description or category">
+            </label>
+            <label>
+                <span class="sr-only">Filter by payment method</span>
+                <select name="payment">
+                    <option value="">All payments</option>
+                    {% for method in payment_methods %}
+                    <option value="{{ method }}" {% if payment_filter == method %}selected{% endif %}>{{ method }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button class="button button-dark" type="submit">Filter</button>
+            {% if search or payment_filter %}
+            <a class="filter-clear" href="{{ url_for('dashboard', month=month) }}#transactions">Clear</a>
+            {% endif %}
+        </form>
         {% if expenses %}
         <div class="table-wrap">
             <table>
@@ -112,6 +132,17 @@
                 </tbody>
             </table>
         </div>
+        {% if total_pages > 1 %}
+        <nav class="pagination" aria-label="Transaction pages">
+            {% if page > 1 %}
+            <a href="{{ url_for('dashboard', month=month, q=search or None, payment=payment_filter or None, page=page-1) }}#transactions">← Previous</a>
+            {% endif %}
+            <span>Page {{ page }} of {{ total_pages }}</span>
+            {% if page < total_pages %}
+            <a href="{{ url_for('dashboard', month=month, q=search or None, payment=payment_filter or None, page=page+1) }}#transactions">Next →</a>
+            {% endif %}
+        </nav>
+        {% endif %}
         {% else %}
         <div class="empty-table"><div class="empty-icon">↗</div><strong>No transactions for {{ month_label }}</strong><p>Add your first expense using the form.</p></div>
         {% endif %}

@@ -33,6 +33,7 @@ def get_income_by_month(start_date, end_date):
             FROM income
             WHERE income_date >= %s AND income_date < %s
             ORDER BY income_date DESC, income_id DESC
+            LIMIT 100
             """,
             (start_date, end_date),
         )

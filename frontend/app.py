@@ -43,6 +43,24 @@ def inject_csrf_token():
     return {"csrf_token": csrf_token}
 
 
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}, 200
+
+
+@app.get("/readyz")
+def readiness():
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT 1")
+        cursor.fetchone()
+        return {"status": "ready"}, 200
+    finally:
+        cursor.close()
+        conn.close()
+
+
 @app.before_request
 def protect_form_submissions():
     if request.method == "POST":
@@ -115,6 +133,25 @@ def money(value):
 def dashboard():
     month_start = selected_month()
     start_date, end_date = month_bounds(month_start)
+    search = request.args.get("q", "").strip()
+    payment = request.args.get("payment", "").strip()
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except ValueError:
+        page = 1
+    page_size = 25
+    offset = (page - 1) * page_size
+
+    filters = ["e.expense_date >= %s", "e.expense_date < %s"]
+    params = [start_date, end_date]
+    if search:
+        filters.append("(e.description LIKE %s OR c.category_name LIKE %s)")
+        wildcard = f"%{search}%"
+        params.extend([wildcard, wildcard])
+    if payment in PAYMENT_METHODS:
+        filters.append("e.payment_method = %s")
+        params.append(payment)
+    where_clause = " AND ".join(filters)
 
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
@@ -131,34 +168,53 @@ def dashboard():
                 e.payment_method
             FROM expenses e
             JOIN categories c ON c.category_id = e.category_id
-            WHERE e.expense_date >= %s AND e.expense_date < %s
+            WHERE """ + where_clause + """
             ORDER BY e.expense_date DESC, e.expense_id DESC
+            LIMIT %s OFFSET %s
             """,
-            (start_date, end_date),
+            tuple(params + [page_size, offset]),
         )
         expenses = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT COUNT(*) AS total
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE """ + where_clause,
+            tuple(params),
+        )
+        expense_count = cursor.fetchone()["total"]
         cursor.execute(
             """
             SELECT c.category_name AS category, SUM(e.amount) AS total
             FROM expenses e
             JOIN categories c ON c.category_id = e.category_id
-            WHERE e.expense_date >= %s AND e.expense_date < %s
+            WHERE """ + where_clause + """
             GROUP BY c.category_id, c.category_name
             ORDER BY total DESC
             """,
-            (start_date, end_date),
+            tuple(params),
         )
         categories = cursor.fetchall()
+        cursor.execute(
+            """
+            SELECT
+                COALESCE(SUM(e.amount), 0) AS total,
+                COALESCE(SUM(CASE WHEN c.category_type = 'Essential' THEN e.amount ELSE 0 END), 0) AS essential
+            FROM expenses e
+            JOIN categories c ON c.category_id = e.category_id
+            WHERE e.expense_date >= %s AND e.expense_date < %s
+            """,
+            (start_date, end_date),
+        )
+        monthly_totals = cursor.fetchone()
     finally:
         cursor.close()
         conn.close()
 
     incomes = get_income_by_month(start_date, end_date)
-    total_spent = sum((row["amount"] for row in expenses), Decimal("0"))
-    essential_spent = sum(
-        (row["amount"] for row in expenses if row["expense_type"] == "Essential"),
-        Decimal("0"),
-    )
+    total_spent = monthly_totals["total"]
+    essential_spent = monthly_totals["essential"]
     discretionary_spent = total_spent - essential_spent
     total_income = sum((row["amount"] for row in incomes), Decimal("0"))
     spendable_budget = total_income * Decimal("0.80")
@@ -189,6 +245,12 @@ def dashboard():
         budget_percent=budget_percent,
         expense_types=EXPENSE_TYPES,
         payment_methods=PAYMENT_METHODS,
+        search=search,
+        payment_filter=payment,
+        page=page,
+        page_size=page_size,
+        expense_count=expense_count,
+        total_pages=max(1, (expense_count + page_size - 1) // page_size),
     )
 
 

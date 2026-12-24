@@ -175,6 +175,13 @@ td { padding: 11px 10px; border-top: 1px solid #f1f2f5; color: #818897; font-siz
 .flash { padding: 11px 14px; border: 1px solid; border-radius: 9px; font-size: 11px; }
 .flash.success { border-color: #cdeee0; background: #f0fbf6; color: #258461; }
 .flash.error { border-color: #f1d5d4; background: #fff6f5; color: #b94f4a; }
+.transaction-filter { display: grid; grid-template-columns: minmax(180px, 1fr) 150px auto auto; align-items: center; gap: 8px; padding: 0 19px 15px; }
+.transaction-filter input, .transaction-filter select { width: 100%; height: 36px; border: 1px solid #e7eaf1; border-radius: 8px; background: #fff; padding: 0 10px; color: #394252; font-size: 10px; }
+.transaction-filter .button { height: 36px; }
+.filter-clear { color: #7763df; font-size: 10px; font-weight: 700; }
+.pagination { display: flex; align-items: center; justify-content: center; gap: 18px; padding: 14px; border-top: 1px solid #f1f2f5; color: #8a91a1; font-size: 10px; }
+.pagination a { color: #6651db; font-weight: 700; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 .edit-welcome { margin-bottom: 24px; }.edit-panel { max-width: 620px; padding: 22px; }
 .edit-panel .panel-heading { margin-bottom: 22px; }
 .edit-form { gap: 15px; }
@@ -196,5 +203,8 @@ td { padding: 11px 10px; border-top: 1px solid #f1f2f5; color: #818897; font-siz
     .mobile-nav { position: fixed; right: 12px; bottom: 10px; left: 12px; z-index: 10; display: grid; grid-template-columns: repeat(3, 1fr); height: 58px; border: 1px solid #e8eaf1; border-radius: 16px; background: rgb(255 255 255 / 96%); box-shadow: 0 10px 30px #27334c24; backdrop-filter: blur(12px); }
     .mobile-nav a { display: grid; place-items: center; align-content: center; gap: 2px; color: #737c8e; font-size: 17px; }
     .mobile-nav span { font-size: 9px; }
+    .transaction-filter { grid-template-columns: 1fr 1fr; padding: 0 15px 14px; }
+    .transaction-filter label:first-child { grid-column: 1 / -1; }
+    .transaction-filter .button { width: 100%; }
 }
 @media (max-width: 420px) { .summary-grid { grid-template-columns: 1fr 1fr; }.summary-card { min-height: 133px; padding: 12px; }.card-label { font-size: 8px; }.metric { font-size: 19px; }.metric-note { font-size: 9px; }.form-row { gap: 7px; }.panel { padding: 16px; }.transactions-panel { padding: 16px 0 0; }.transaction-heading { padding: 0 15px 13px; }.footer span { display: none; } }
