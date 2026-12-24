@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
     <div class="app-shell">
         <aside class="sidebar">
             <a class="brand" href="{{ url_for('dashboard') }}" aria-label="SpendWise home">
@@ -39,7 +40,7 @@
                 </div>
             </div>
         </aside>
-        <main class="main-content">
+        <main class="main-content" id="main-content">
             <header class="topbar">
                 <div class="breadcrumb">Workspace <span>/</span> <strong>{% block page_name %}Overview{% endblock %}</strong></div>
                 <div class="topbar-right">
@@ -62,5 +63,19 @@
             <footer class="footer">Spend with intention. Save with confidence.<span>SpendWise · Personal finance</span></footer>
         </main>
     </div>
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+        <a href="{{ url_for('dashboard') }}">⌂<span>Overview</span></a>
+        <a href="{{ url_for('dashboard') }}#transactions">↗<span>Transactions</span></a>
+        <a href="{{ url_for('dashboard') }}#expense-form">＋<span>Add expense</span></a>
+    </nav>
+    <script>
+        document.querySelectorAll(".delete-confirm").forEach((form) => {
+            form.addEventListener("submit", (event) => {
+                if (!window.confirm("Delete this expense? This action cannot be undone.")) {
+                    event.preventDefault();
+                }
+            });
+        });
+    </script>
 </body>
 </html>

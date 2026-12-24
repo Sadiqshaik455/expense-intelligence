@@ -12,6 +12,7 @@
         <input id="month" name="month" type="month" value="{{ month }}">
         <button class="button button-dark" type="submit">View month <span>→</span></button>
     </form>
+    <a class="quick-add" href="#expense-form">＋ <span>Add expense</span></a>
 </div>
 
 <section class="summary-grid" aria-label="Monthly financial summary">
@@ -100,7 +101,7 @@
                         <td class="amount-col amount-cell">− {{ expense.amount|money }}</td>
                         <td class="row-actions">
                             <a class="edit-link" href="{{ url_for('edit_expense_page', expense_id=expense.id, month=month) }}">Edit</a>
-                            <form method="post" action="{{ url_for('remove_expense', expense_id=expense.id) }}">
+                            <form class="delete-confirm" method="post" action="{{ url_for('remove_expense', expense_id=expense.id) }}">
                                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="month" value="{{ month }}">
                                 <button class="delete-link" type="submit" aria-label="Delete {{ expense.category }} expense">Delete</button>
@@ -117,7 +118,7 @@
     </article>
 
     <div class="forms-column">
-        <article class="panel form-panel">
+        <article class="panel form-panel" id="expense-form">
             <div class="panel-heading form-heading"><div><div class="eyebrow small-eyebrow">KEEP IT CURRENT</div><h2>Add an expense</h2></div><span class="form-plus">＋</span></div>
             <form method="post" action="{{ url_for('create_expense') }}" class="data-form">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">

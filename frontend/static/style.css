@@ -181,7 +181,20 @@ td { padding: 11px 10px; border-top: 1px solid #f1f2f5; color: #818897; font-siz
 .edit-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 3px; }
 .button-light { border: 1px solid #e9ecf2; background: #fff; color: #687183; }
 
+.skip-link { position: fixed; left: 16px; top: -60px; z-index: 20; padding: 10px 14px; border-radius: 8px; background: #252b3b; color: #fff; font-weight: 700; transition: top .2s; }
+.skip-link:focus { top: 12px; }
+:focus-visible { outline: 3px solid #a99cf4 !important; outline-offset: 3px; }
+.quick-add { display: none; align-items: center; gap: 7px; height: 38px; padding: 0 13px; border-radius: 9px; background: #7660e5; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 8px 18px #7660e52b; }
+.mobile-nav { display: none; }
+
 @media (min-width: 1500px) { .page-content { padding-top: 44px; }.summary-card { min-height: 162px; padding: 20px 22px; }.panel { padding: 22px 23px; }.transactions-panel { padding: 18px 0 0; } }
 @media (max-width: 1180px) { .sidebar { width: 215px; }.main-content { margin-left: 215px; }.summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }.lower-grid { grid-template-columns: 1fr; }.forms-column { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }.income-list-panel { grid-column: 1 / -1; } }
-@media (max-width: 760px) { .sidebar { position: static; width: auto; height: auto; padding: 14px 18px; border-right: 0; border-bottom: 1px solid #eceff4; }.brand { margin: 0; }.sidebar-label, .side-nav, .sidebar-bottom { display: none; }.main-content { margin-left: 0; }.topbar { height: 55px; padding: 0 18px; }.page-content { padding: 27px 17px 18px; }.footer { padding: 16px 17px 20px; }.welcome-row { align-items: flex-start; flex-direction: column; }.month-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-self: stretch; gap: 8px; }.month-picker label { grid-column: 1 / -1; padding-left: 2px; }.month-picker input { width: 100%; min-width: 0; }.month-picker .button-dark { padding: 0 10px; }.summary-grid { gap: 10px; }.summary-card { min-height: 140px; padding: 14px; }.metric { font-size: 21px; }.content-grid { grid-template-columns: 1fr; }.forms-column { grid-template-columns: 1fr; }.income-list-panel { grid-column: auto; }.secure-pill { display: none; } }
+@media (max-width: 760px) {
+    body { padding-bottom: 68px; }
+    .sidebar { position: static; width: auto; height: auto; padding: 14px 18px; border-right: 0; border-bottom: 1px solid #eceff4; }.brand { margin: 0; }.sidebar-label, .side-nav, .sidebar-bottom { display: none; }.main-content { margin-left: 0; }.topbar { height: 55px; padding: 0 18px; }.page-content { padding: 27px 17px 18px; }.footer { padding: 16px 17px 20px; }.welcome-row { align-items: flex-start; flex-direction: column; }.month-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-self: stretch; gap: 8px; }.month-picker label { grid-column: 1 / -1; padding-left: 2px; }.month-picker input { width: 100%; min-width: 0; }.month-picker .button-dark { padding: 0 10px; }.summary-grid { gap: 10px; }.summary-card { min-height: 140px; padding: 14px; }.metric { font-size: 21px; }.content-grid { grid-template-columns: 1fr; }.forms-column { grid-template-columns: 1fr; }.income-list-panel { grid-column: auto; }.secure-pill { display: none; }
+    .quick-add { display: inline-flex; }
+    .mobile-nav { position: fixed; right: 12px; bottom: 10px; left: 12px; z-index: 10; display: grid; grid-template-columns: repeat(3, 1fr); height: 58px; border: 1px solid #e8eaf1; border-radius: 16px; background: rgb(255 255 255 / 96%); box-shadow: 0 10px 30px #27334c24; backdrop-filter: blur(12px); }
+    .mobile-nav a { display: grid; place-items: center; align-content: center; gap: 2px; color: #737c8e; font-size: 17px; }
+    .mobile-nav span { font-size: 9px; }
+}
 @media (max-width: 420px) { .summary-grid { grid-template-columns: 1fr 1fr; }.summary-card { min-height: 133px; padding: 12px; }.card-label { font-size: 8px; }.metric { font-size: 19px; }.metric-note { font-size: 9px; }.form-row { gap: 7px; }.panel { padding: 16px; }.transactions-panel { padding: 16px 0 0; }.transaction-heading { padding: 0 15px 13px; }.footer span { display: none; } }
