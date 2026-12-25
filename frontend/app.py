@@ -3,8 +3,9 @@
 import os
 import secrets
 import hmac
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from flask import (
     Flask,
@@ -16,7 +17,14 @@ from flask import (
     session,
     url_for,
 )
-from backend.users import authenticate_user, create_user
+from backend.users import (
+    authenticate_user,
+    create_user,
+    get_verification_user,
+    set_email_otp,
+    verify_email as mark_email_verified,
+)
+from backend.email import send_otp_email
 
 from backend.db import get_connection
 from backend.expenses import (
@@ -70,6 +78,8 @@ def protect_form_submissions():
     public_endpoints = {
         "login",
         "register",
+        "verify_email",
+        "resend_verification_otp",
         "health",
         "readiness",
         "static",
@@ -102,11 +112,55 @@ def register():
                 flash(error, "error")
             elif user_id:
                 session.clear()
-                session["user_id"] = user_id
-                session["user_name"] = name
-                flash("Your account is ready.", "success")
-                return redirect(url_for("welcome"))
+                session["pending_verification_user_id"] = user_id
+                session["pending_verification_email"] = email.lower()
+                send_verification_otp(user_id)
+                flash("Enter the verification code sent to your email.", "success")
+                return redirect(url_for("verify_email"))
     return render_template("register.html")
+
+
+def send_verification_otp(user_id):
+    otp = f"{secrets.randbelow(1_000_000):06d}"
+    expires_at = datetime.utcnow() + timedelta(minutes=10)
+    set_email_otp(user_id, generate_password_hash(otp), expires_at)
+    user = get_verification_user(user_id)
+    send_otp_email(user["email"], otp)
+
+
+@app.route("/verify-email", methods=["GET", "POST"])
+def verify_email():
+    user_id = session.get("pending_verification_user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    user = get_verification_user(user_id)
+    if request.method == "POST":
+        otp = request.form.get("otp", "").strip()
+        expires_at = user.get("email_otp_expires_at")
+        if expires_at and expires_at.tzinfo is not None:
+            expires_at = expires_at.replace(tzinfo=None)
+        if not expires_at or datetime.utcnow() >= expires_at:
+            flash("The verification code expired. Request a new one.", "error")
+        elif not user.get("email_otp_hash") or not check_password_hash(user["email_otp_hash"], otp):
+            flash("The verification code is incorrect.", "error")
+        else:
+            mark_email_verified(user_id)
+            session.clear()
+            session["user_id"] = user_id
+            session["user_name"] = user["name"]
+            flash("Email verified. Welcome to SpendWise.", "success")
+            return redirect(url_for("welcome"))
+    return render_template("verify_email.html", email=user["email"])
+
+
+@app.post("/verify-email/resend")
+def resend_verification_otp():
+    user_id = session.get("pending_verification_user_id")
+    if not user_id:
+        return redirect(url_for("login"))
+    send_verification_otp(user_id)
+    flash("A new verification code was sent.", "success")
+    return redirect(url_for("verify_email"))
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -119,6 +173,13 @@ def login():
             request.form.get("password", ""),
         )
         if user:
+            if not user["email_verified"]:
+                session.clear()
+                session["pending_verification_user_id"] = user["user_id"]
+                session["pending_verification_email"] = user["email"]
+                send_verification_otp(user["user_id"])
+                flash("Verify your email before signing in.", "error")
+                return redirect(url_for("verify_email"))
             session.clear()
             session["user_id"] = user["user_id"]
             session["user_name"] = user["name"]

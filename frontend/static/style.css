@@ -188,6 +188,7 @@ td { padding: 11px 10px; border-top: 1px solid #f1f2f5; color: #818897; font-siz
 .auth-brand { margin: 0 0 34px; }.auth-card h1 { margin: 0 0 8px; font-size: 28px; }.auth-copy { color: #858da0; line-height: 1.6; }
 .auth-form { display: grid; gap: 15px; margin-top: 24px; }.auth-form label { display: grid; gap: 7px; color: #626b7d; font-size: 11px; font-weight: 700; }.auth-form input { height: 43px; padding: 0 12px; border: 1px solid #e3e7ef; border-radius: 9px; }.auth-form input:focus { border-color: #9485ec; outline: 3px solid #9485ec26; }
 .auth-switch { margin: 22px 0 0; color: #858da0; text-align: center; font-size: 12px; }.auth-switch a { color: #6854dc; font-weight: 700; }
+.text-button { border: 0; background: transparent; color: #6854dc; cursor: pointer; font: inherit; font-weight: 700; }
 .welcome-hero { text-align: left; }.welcome-hero h1 { margin-top: 13px; }.welcome-avatar { display: grid; width: 58px; height: 58px; place-items: center; margin-bottom: 24px; border-radius: 18px; background: linear-gradient(145deg, #826cf3, #6249dc); color: #fff; font-size: 24px; font-weight: 800; box-shadow: 0 12px 24px #735be338; }.welcome-hero .full-button { margin-top: 24px; }
 .edit-welcome { margin-bottom: 24px; }.edit-panel { max-width: 620px; padding: 22px; }
 .edit-panel .panel-heading { margin-bottom: 22px; }
