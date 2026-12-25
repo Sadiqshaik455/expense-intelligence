@@ -35,8 +35,11 @@
                 </div>
                 <div class="profile">
                     <div class="avatar">SW</div>
-                    <div><strong>My finances</strong><small>Personal workspace</small></div>
-                    <span class="profile-dots">···</span>
+                    <div><strong>{{ current_user_name or "My finances" }}</strong><small>Personal workspace</small></div>
+                    <form method="post" action="{{ url_for('logout') }}" class="logout-form">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" aria-label="Sign out">Sign out</button>
+                    </form>
                 </div>
             </div>
         </aside>

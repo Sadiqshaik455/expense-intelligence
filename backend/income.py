@@ -3,17 +3,17 @@
 from backend.db import get_connection
 
 
-def add_income(amount, source, income_date, description=""):
+def add_income(user_id, amount, source, income_date, description=""):
     """Insert an income record and return its ID."""
     conn = get_connection()
     cursor = conn.cursor()
     try:
         cursor.execute(
             """
-            INSERT INTO income (amount, income_source, income_date, description)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO income (user_id, amount, income_source, income_date, description)
+            VALUES (%s, %s, %s, %s, %s)
             """,
-            (amount, source, income_date, description),
+            (user_id, amount, source, income_date, description),
         )
         conn.commit()
         return cursor.lastrowid
@@ -22,7 +22,7 @@ def add_income(amount, source, income_date, description=""):
         conn.close()
 
 
-def get_income_by_month(start_date, end_date):
+def get_income_by_month(user_id, start_date, end_date):
     """Fetch income records within a half-open date range."""
     conn = get_connection()
     cursor = conn.cursor(dictionary=True)
@@ -31,11 +31,11 @@ def get_income_by_month(start_date, end_date):
             """
             SELECT income_id AS id, amount, income_source, income_date, description
             FROM income
-            WHERE income_date >= %s AND income_date < %s
+            WHERE user_id = %s AND income_date >= %s AND income_date < %s
             ORDER BY income_date DESC, income_id DESC
             LIMIT 100
             """,
-            (start_date, end_date),
+            (user_id, start_date, end_date),
         )
         return cursor.fetchall()
     finally:

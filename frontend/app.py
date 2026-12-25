@@ -16,6 +16,7 @@ from flask import (
     session,
     url_for,
 )
+from backend.users import authenticate_user, create_user
 
 from backend.db import get_connection
 from backend.expenses import (
@@ -40,7 +41,10 @@ def inject_csrf_token():
             session["_csrf_token"] = secrets.token_urlsafe(32)
         return session["_csrf_token"]
 
-    return {"csrf_token": csrf_token}
+    return {
+        "csrf_token": csrf_token,
+        "current_user_name": session.get("user_name"),
+    }
 
 
 @app.get("/healthz")
@@ -63,11 +67,74 @@ def readiness():
 
 @app.before_request
 def protect_form_submissions():
+    public_endpoints = {
+        "login",
+        "register",
+        "health",
+        "readiness",
+        "static",
+    }
+    if request.endpoint not in public_endpoints and "user_id" not in session:
+        if request.endpoint not in (None,):
+            return redirect(url_for("login", next=request.path))
     if request.method == "POST":
         expected = session.get("_csrf_token", "")
         provided = request.form.get("_csrf_token", "")
         if not expected or not hmac.compare_digest(expected, provided):
             abort(400, description="Invalid or missing form security token.")
+
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip()
+        password = request.form.get("password", "")
+        if len(name) < 2:
+            flash("Enter your name.", "error")
+        elif len(password) < 8:
+            flash("Password must be at least 8 characters.", "error")
+        else:
+            user_id, error = create_user(name, email, password)
+            if error:
+                flash(error, "error")
+            elif user_id:
+                session.clear()
+                session["user_id"] = user_id
+                session["user_name"] = name
+                flash("Your account is ready.", "success")
+                return redirect(url_for("dashboard"))
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if "user_id" in session:
+        return redirect(url_for("dashboard"))
+    if request.method == "POST":
+        user = authenticate_user(
+            request.form.get("email", ""),
+            request.form.get("password", ""),
+        )
+        if user:
+            session.clear()
+            session["user_id"] = user["user_id"]
+            session["user_name"] = user["name"]
+            flash("Welcome back.", "success")
+            next_url = request.args.get("next") or url_for("dashboard")
+            if not next_url.startswith("/"):
+                next_url = url_for("dashboard")
+            return redirect(next_url)
+        flash("Email or password is incorrect.", "error")
+    return render_template("login.html")
+
+
+@app.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 def selected_month():
@@ -131,6 +198,7 @@ def money(value):
 
 @app.get("/")
 def dashboard():
+    user_id = session["user_id"]
     month_start = selected_month()
     start_date, end_date = month_bounds(month_start)
     search = request.args.get("q", "").strip()
@@ -142,8 +210,13 @@ def dashboard():
     page_size = 25
     offset = (page - 1) * page_size
 
-    filters = ["e.expense_date >= %s", "e.expense_date < %s"]
-    params = [start_date, end_date]
+    filters = [
+        "e.user_id = %s",
+        "c.user_id = %s",
+        "e.expense_date >= %s",
+        "e.expense_date < %s",
+    ]
+    params = [user_id, user_id, start_date, end_date]
     if search:
         filters.append("(e.description LIKE %s OR c.category_name LIKE %s)")
         wildcard = f"%{search}%"
@@ -203,16 +276,19 @@ def dashboard():
                 COALESCE(SUM(CASE WHEN c.category_type = 'Essential' THEN e.amount ELSE 0 END), 0) AS essential
             FROM expenses e
             JOIN categories c ON c.category_id = e.category_id
-            WHERE e.expense_date >= %s AND e.expense_date < %s
+            WHERE e.user_id = %s
+              AND c.user_id = %s
+              AND e.expense_date >= %s
+              AND e.expense_date < %s
             """,
-            (start_date, end_date),
+            (user_id, user_id, start_date, end_date),
         )
         monthly_totals = cursor.fetchone()
     finally:
         cursor.close()
         conn.close()
 
-    incomes = get_income_by_month(start_date, end_date)
+    incomes = get_income_by_month(user_id, start_date, end_date)
     total_spent = monthly_totals["total"]
     essential_spent = monthly_totals["essential"]
     discretionary_spent = total_spent - essential_spent
@@ -261,6 +337,7 @@ def create_expense():
             expense_form_values()
         )
         add_expense(
+            session["user_id"],
             amount,
             category,
             expense_type,
@@ -276,7 +353,7 @@ def create_expense():
 
 @app.route("/expenses/<int:expense_id>/edit", methods=["GET", "POST"])
 def edit_expense_page(expense_id):
-    expense = get_expense_by_id(expense_id)
+    expense = get_expense_by_id(session["user_id"], expense_id)
     if expense is None:
         flash("That expense could not be found.", "error")
         return redirect(url_for("dashboard"))
@@ -287,6 +364,7 @@ def edit_expense_page(expense_id):
                 expense_form_values()
             )
             updated = update_expense(
+                session["user_id"],
                 expense_id,
                 amount,
                 category,
@@ -316,7 +394,7 @@ def edit_expense_page(expense_id):
 
 @app.post("/expenses/<int:expense_id>/delete")
 def remove_expense(expense_id):
-    if delete_expense(expense_id):
+    if delete_expense(session["user_id"], expense_id):
         flash("Expense deleted.", "success")
     else:
         flash("That expense could not be found.", "error")
@@ -339,7 +417,7 @@ def create_income():
             raise ValueError("Income source must be 100 characters or fewer.")
         if len(description) > 255:
             raise ValueError("Description must be 255 characters or fewer.")
-        add_income(amount, source, income_date, description)
+        add_income(session["user_id"], amount, source, income_date, description)
         flash("Income saved.", "success")
     except ValueError as error:
         flash(str(error) or "Choose a valid income date.", "error")

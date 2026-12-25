@@ -1,31 +1,48 @@
 USE expense_intelligence;
 
+CREATE TABLE users (
+    user_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE INDEX uq_users_email (email)
+);
+
 CREATE TABLE categories (
     category_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
     category_name VARCHAR(100) NOT NULL,
     category_type ENUM('Essential', 'Non-Essential') NOT NULL,
-    description VARCHAR(255)
+    description VARCHAR(255),
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    UNIQUE INDEX uq_categories_user_name (user_id, category_name)
 );
 
 CREATE TABLE expenses (
     expense_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
     category_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
     description VARCHAR(255),
     expense_date DATE NOT NULL,
     payment_method ENUM('Cash', 'UPI', 'Card', 'Other') NOT NULL DEFAULT 'Other',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (category_id)
-        REFERENCES categories(category_id)
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    FOREIGN KEY (category_id) REFERENCES categories(category_id),
+    INDEX idx_expenses_user_date (user_id, expense_date)
 );
 
 CREATE TABLE income (
     income_id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
     amount DECIMAL(10,2) NOT NULL,
     income_source VARCHAR(100) NOT NULL,
     income_date DATE NOT NULL,
     description VARCHAR(255),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
+    INDEX idx_income_user_date (user_id, income_date)
 );
 
 CREATE TABLE monthly_summary (
