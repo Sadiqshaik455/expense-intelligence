@@ -105,7 +105,7 @@ def register():
                 session["user_id"] = user_id
                 session["user_name"] = name
                 flash("Your account is ready.", "success")
-                return redirect(url_for("dashboard"))
+                return redirect(url_for("welcome"))
     return render_template("register.html")
 
 
@@ -126,9 +126,16 @@ def login():
             next_url = request.args.get("next") or url_for("dashboard")
             if not next_url.startswith("/"):
                 next_url = url_for("dashboard")
+            if next_url == url_for("dashboard"):
+                return redirect(url_for("welcome"))
             return redirect(next_url)
         flash("Email or password is incorrect.", "error")
     return render_template("login.html")
+
+
+@app.get("/welcome")
+def welcome():
+    return render_template("welcome.html")
 
 
 @app.post("/logout")

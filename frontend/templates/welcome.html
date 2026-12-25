@@ -1,0 +1,11 @@
+{% extends "auth_base.html" %}
+{% block title %}Welcome{% endblock %}
+{% block content %}
+<div class="welcome-hero">
+    <div class="welcome-avatar">{{ (current_user_name or "S")[0]|upper }}</div>
+    <div class="eyebrow"><span class="eyebrow-line"></span> PERSONAL WORKSPACE READY</div>
+    <h1>Welcome, {{ current_user_name }}.</h1>
+    <p class="auth-copy">Your expenses, income, categories, and reports are private to this account.</p>
+    <a class="button button-primary full-button" href="{{ url_for('dashboard') }}">Open my dashboard <span>→</span></a>
+</div>
+{% endblock %}

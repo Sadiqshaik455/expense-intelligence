@@ -4,8 +4,8 @@
 <div class="welcome-row">
     <div>
         <div class="eyebrow"><span class="eyebrow-line"></span> YOUR MONEY, IN FOCUS</div>
-        <h1>Good money habits<br><span>start with clarity.</span></h1>
-        <p class="welcome-copy">Here’s your financial snapshot for {{ month_label }}.</p>
+        <h1>{{ current_user_name }}'s money,<br><span>in focus.</span></h1>
+        <p class="welcome-copy">Here’s your personal financial snapshot for {{ month_label }}.</p>
     </div>
     <form class="month-picker" method="get" action="{{ url_for('dashboard') }}">
         <label for="month">Reporting period</label>
