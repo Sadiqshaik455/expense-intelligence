@@ -2,6 +2,46 @@ import smtplib
 from email.message import EmailMessage
 import os
 import socket
+import json
+import urllib.request
+import urllib.error
+
+
+def send_via_sendgrid(recipient, subject, text):
+    api_key = os.getenv("SENDGRID_API_KEY")
+    sender = os.getenv("SENDGRID_FROM") or os.getenv("SMTP_FROM")
+    if not api_key:
+        return False, "SENDGRID_API_KEY is not configured."
+    if not sender:
+        return False, "SENDGRID_FROM or SMTP_FROM is not configured."
+
+    payload = json.dumps({
+        "personalizations": [{"to": [{"email": recipient}]}],
+        "from": {"email": sender},
+        "subject": subject,
+        "content": [{"type": "text/plain", "value": text}],
+    }).encode("utf-8")
+    request = urllib.request.Request(
+        "https://api.sendgrid.com/v3/mail/send",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            if 200 <= response.status < 300:
+                return True, None
+            return False, f"SendGrid returned HTTP {response.status}"
+    except urllib.error.HTTPError as exc:
+        details = exc.read().decode("utf-8", errors="replace")
+        print(f"[EMAIL NOT SENT] SendGrid delivery failed for {recipient}: HTTP {exc.code} {details}")
+        return False, f"HTTP {exc.code}"
+    except Exception as exc:
+        print(f"[EMAIL NOT SENT] SendGrid delivery failed for {recipient}: {exc}")
+        return False, str(exc)
 
 
 def smtp_connection(host, port):
@@ -16,6 +56,13 @@ def smtp_connection(host, port):
 
 
 def send_otp_email(recipient, otp):
+    if os.getenv("SENDGRID_API_KEY"):
+        return send_via_sendgrid(
+            recipient,
+            "Your SpendWise verification code",
+            f"Your SpendWise verification code is {otp}. It expires in 10 minutes. "
+            "If you did not request this, ignore this email.",
+        )
     host = os.getenv("SMTP_HOST")
     if not host:
         print(f"[EMAIL NOT SENT] SMTP_HOST is not configured; local OTP for {recipient}: {otp}")
@@ -53,6 +100,14 @@ def send_otp_email(recipient, otp):
 
 
 def send_password_reset_email(recipient, reset_url):
+    if os.getenv("SENDGRID_API_KEY"):
+        return send_via_sendgrid(
+            recipient,
+            "Reset your SpendWise password",
+            "A request was made to reset your SpendWise password.\n\n"
+            f"Reset it using this link: {reset_url}\n\n"
+            "This link expires in 30 minutes. If you did not request a reset, ignore this email.",
+        )
     host = os.getenv("SMTP_HOST")
     if not host:
         print(f"[EMAIL NOT SENT] SMTP_HOST is not configured; reset link for {recipient}: {reset_url}")
