@@ -79,7 +79,7 @@ The in-app **Get mobile app** page provides installation instructions and a link
 
 ## Delivery and attribution
 
-Frontend implementation, PWA/mobile packaging preparation, password-reset work, and GitHub repository updates described in this session were prepared using Copilot SDK in VS Code. Web hosting or Railway deployment requires authenticated deployment access and cannot be claimed as completed until a live HTTPS URL is available. No Android APK is currently built or hosted.
+Frontend implementation, PWA/mobile app preparation, password-reset work, GitHub repository updates, and Railway web deployment described in this session were completed using Copilot SDK in VS Code. The live Railway deployment is available at https://spendwise-production-3ab5b549.up.railway.app . No native Android APK is currently built or hosted; mobile installation is through the PWA flow.
 
 ## Project Objectives
 
