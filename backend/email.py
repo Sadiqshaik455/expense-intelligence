@@ -1,6 +1,18 @@
 import smtplib
 from email.message import EmailMessage
 import os
+import socket
+
+
+def smtp_connection(host, port):
+    """Prefer IPv4 so SMTP does not depend on Railway IPv6 routing."""
+    try:
+        addresses = socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)
+        if addresses:
+            return smtplib.SMTP(addresses[0][4][0], port, timeout=20)
+    except (socket.gaierror, OSError):
+        pass
+    return smtplib.SMTP(host, port, timeout=20)
 
 
 def send_otp_email(recipient, otp):
@@ -28,7 +40,7 @@ def send_otp_email(recipient, otp):
     )
 
     try:
-        with smtplib.SMTP(host, port, timeout=20) as smtp:
+        with smtp_connection(host, port) as smtp:
             if os.getenv("SMTP_USE_TLS", "true").lower() == "true":
                 smtp.starttls()
             if username:
@@ -66,7 +78,7 @@ def send_password_reset_email(recipient, reset_url):
     )
 
     try:
-        with smtplib.SMTP(host, port, timeout=20) as smtp:
+        with smtp_connection(host, port) as smtp:
             if os.getenv("SMTP_USE_TLS", "true").lower() == "true":
                 smtp.starttls()
             if username:
