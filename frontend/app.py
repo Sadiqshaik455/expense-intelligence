@@ -3,6 +3,7 @@
 import os
 import secrets
 import hmac
+import hashlib
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -14,17 +15,22 @@ from flask import (
     redirect,
     render_template,
     request,
+    send_from_directory,
     session,
     url_for,
 )
 from backend.users import (
     authenticate_user,
     create_user,
+    create_password_reset,
+    get_password_reset,
+    get_user_by_email,
     get_verification_user,
+    reset_password as reset_user_password,
     set_email_otp,
     verify_email as mark_email_verified,
 )
-from backend.email import send_otp_email
+from backend.email import send_otp_email, send_password_reset_email
 
 from backend.db import get_connection
 from backend.expenses import (
@@ -60,6 +66,20 @@ def health():
     return {"status": "ok"}, 200
 
 
+@app.get("/sw.js")
+def service_worker():
+    return send_from_directory(
+        os.path.join(app.root_path, "static"),
+        "sw.js",
+        mimetype="application/javascript",
+    )
+
+
+@app.get("/app")
+def app_download():
+    return render_template("app_download.html")
+
+
 @app.get("/readyz")
 def readiness():
     conn = get_connection()
@@ -80,6 +100,10 @@ def protect_form_submissions():
         "register",
         "verify_email",
         "resend_verification_otp",
+        "forgot_password",
+        "reset_password",
+        "app_download",
+        "service_worker",
         "health",
         "readiness",
         "static",
@@ -114,8 +138,11 @@ def register():
                 session.clear()
                 session["pending_verification_user_id"] = user_id
                 session["pending_verification_email"] = email.lower()
-                send_verification_otp(user_id)
-                flash("Enter the verification code sent to your email.", "success")
+                sent = send_verification_otp(user_id)
+                if sent:
+                    flash("Enter the verification code sent to your email.", "success")
+                else:
+                    flash("The verification email could not be sent. Check the server logs or SMTP settings.", "error")
                 return redirect(url_for("verify_email"))
     return render_template("register.html")
 
@@ -125,7 +152,8 @@ def send_verification_otp(user_id):
     expires_at = datetime.utcnow() + timedelta(minutes=10)
     set_email_otp(user_id, generate_password_hash(otp), expires_at)
     user = get_verification_user(user_id)
-    send_otp_email(user["email"], otp)
+    sent, _ = send_otp_email(user["email"], otp)
+    return sent
 
 
 @app.route("/verify-email", methods=["GET", "POST"])
@@ -158,9 +186,63 @@ def resend_verification_otp():
     user_id = session.get("pending_verification_user_id")
     if not user_id:
         return redirect(url_for("login"))
-    send_verification_otp(user_id)
-    flash("A new verification code was sent.", "success")
+    if send_verification_otp(user_id):
+        flash("A new verification code was sent.", "success")
+    else:
+        flash("The verification email could not be sent. Check the server logs or SMTP settings.", "error")
     return redirect(url_for("verify_email"))
+
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        user = get_user_by_email(email)
+        if user:
+            token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(token.encode()).hexdigest()
+            create_password_reset(
+                user["user_id"],
+                token_hash,
+                datetime.utcnow() + timedelta(minutes=30),
+            )
+            reset_url = url_for("reset_password", token=token, _external=True)
+            sent, _ = send_password_reset_email(user["email"], reset_url)
+            if not sent:
+                flash("The reset email could not be sent. Check the server logs or SMTP settings.", "error")
+                return redirect(url_for("forgot_password"))
+        flash("If an account exists for that email, a password reset link has been sent.", "success")
+        return redirect(url_for("login"))
+    return render_template("forgot_password.html")
+
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    reset = get_password_reset(token_hash)
+    if not reset:
+        flash("This password reset link is invalid or has already been used.", "error")
+        return redirect(url_for("login"))
+    expires_at = reset.get("expires_at")
+    if expires_at and expires_at.tzinfo is not None:
+        expires_at = expires_at.replace(tzinfo=None)
+    if not expires_at or datetime.utcnow() >= expires_at:
+        flash("This password reset link has expired.", "error")
+        return redirect(url_for("login"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        if len(password) < 8:
+            flash("Password must be at least 8 characters.", "error")
+        elif password != confirm_password:
+            flash("Passwords do not match.", "error")
+        elif reset_user_password(token_hash, password):
+            flash("Your password has been reset. Please sign in.", "success")
+            return redirect(url_for("login"))
+        else:
+            flash("This password reset link is invalid or has already been used.", "error")
+            return redirect(url_for("login"))
+    return render_template("reset_password.html")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -177,8 +259,10 @@ def login():
                 session.clear()
                 session["pending_verification_user_id"] = user["user_id"]
                 session["pending_verification_email"] = user["email"]
-                send_verification_otp(user["user_id"])
-                flash("Verify your email before signing in.", "error")
+                if send_verification_otp(user["user_id"]):
+                    flash("Verify your email before signing in.", "success")
+                else:
+                    flash("The verification email could not be sent. Check the server logs or SMTP settings.", "error")
                 return redirect(url_for("verify_email"))
             session.clear()
             session["user_id"] = user["user_id"]

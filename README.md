@@ -39,9 +39,47 @@ mysql -u root -p < database\03_insert_categories.sql
 mysql -u root -p < database\04_sample_data.sql
 ```
 
+For an existing database, add the password reset table:
+
+```powershell
+mysql -u root -p < database\09_password_reset_tokens.sql
+```
+
 You can omit `04_sample_data.sql` if you do not want sample records.
 
 Do not store database passwords in source files. If a password previously committed or shared in source is real, rotate it and use the environment variable instead.
+
+## Email/OTP Setup
+
+For Gmail SMTP, set these environment variables in the local process or deployment platform (for example, Railway):
+
+| Variable | Example |
+|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_USE_TLS` | `true` |
+| `SMTP_USERNAME` | your full Gmail address |
+| `SMTP_PASSWORD` | a Gmail App Password (not your normal Gmail password) |
+| `SMTP_FROM` | your full Gmail address |
+
+Create the App Password from the Google Account's Security/App passwords page; two-factor authentication must be enabled. If `SMTP_HOST` is not set, the application prints the OTP locally and does not send email. Check server logs for `[EMAIL NOT SENT]` and add/set the variables above. Also check Gmail Spam and the sender/account security alerts.
+
+## Android/PWA Installation
+
+SpendWise is installable as an Android PWA:
+
+1. Deploy the app to an HTTPS URL (Railway or another HTTPS host), or open it on `http://localhost` from the Android device's browser where supported.
+2. Open the app URL in Chrome on Android.
+3. Choose **Install app** from Chrome's menu, or use the **Install SpendWise** button shown by the app.
+4. The installed app opens in standalone mode.
+
+Chrome generally requires HTTPS for PWA installation (localhost is treated as secure). A plain `http://<computer-IP>:5000` address normally cannot be installed as a PWA. For local LAN use, an HTTPS reverse proxy or HTTPS tunnel is required. PWA installation is supported in Chromium-based browsers; Safari on iOS has a separate Add to Home Screen flow.
+
+The in-app **Get mobile app** page provides installation instructions and a link back to the website. The installed PWA stores its app shell and static assets on the device; SpendWise financial records remain in the configured server/database and are not currently a full offline mobile database.
+
+## Delivery and attribution
+
+Frontend implementation, PWA/mobile packaging preparation, password-reset work, and GitHub repository updates described in this session were prepared using Copilot SDK in VS Code. Web hosting or Railway deployment requires authenticated deployment access and cannot be claimed as completed until a live HTTPS URL is available. No Android APK is currently built or hosted.
 
 ## Project Objectives
 

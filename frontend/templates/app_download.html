@@ -1,0 +1,15 @@
+{% extends "auth_base.html" %}
+{% block title %}Get the SpendWise mobile app{% endblock %}
+{% block content %}
+<h1>Get SpendWise on mobile</h1>
+<p class="auth-copy">SpendWise is installable as a PWA, so Android Chrome can store the app on your phone and open it like an app.</p>
+<ol>
+    <li>Open this page in Android Chrome.</li>
+    <li>Tap the browser menu and choose <strong>Install app</strong>, or tap <strong>Install SpendWise</strong> when shown.</li>
+    <li>Use the SpendWise icon on your home screen.</li>
+</ol>
+<p><strong>Storage:</strong> the installed app shell and cached static assets are stored on the mobile device. Financial records remain in the configured server/database and are not a full offline database.</p>
+<p><a class="button button-primary full-button" href="{{ url_for('login') }}">Open SpendWise website</a></p>
+<p class="auth-copy">No APK is currently built or hosted. A PWA must be served over HTTPS (or localhost) to offer installation.</p>
+<p class="auth-switch"><a href="{{ url_for('login') }}">Back to sign in</a></p>
+{% endblock %}

@@ -4,6 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f5f7fb">
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}">
+    <link rel="icon" href="{{ url_for('static', filename='spendwise-icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='spendwise-icon-192.png') }}">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>{% block title %}SpendWise{% endblock %} · SpendWise</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -47,6 +52,7 @@
             <header class="topbar">
                 <div class="breadcrumb">Workspace <span>/</span> <strong>{% block page_name %}Overview{% endblock %}</strong></div>
                 <div class="topbar-right">
+                    <a class="secure-pill" href="{{ url_for('app_download') }}">Get mobile app</a>
                     <span class="secure-pill"><span></span> Private workspace</span>
                     <div class="top-avatar">SW</div>
                 </div>
@@ -80,5 +86,6 @@
             });
         });
     </script>
+    <script src="{{ url_for('static', filename='pwa.js') }}" defer></script>
 </body>
 </html>
