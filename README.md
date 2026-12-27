@@ -64,6 +64,17 @@ For Gmail SMTP, set these environment variables in the local process or deployme
 
 Create the App Password from the Google Account's Security/App passwords page; two-factor authentication must be enabled. If `SMTP_HOST` is not set, the application prints the OTP locally and does not send email. Check server logs for `[EMAIL NOT SENT]` and add/set the variables above. Also check Gmail Spam and the sender/account security alerts.
 
+### SendGrid HTTPS delivery
+
+Railway networks may block outbound SMTP ports. As an alternative, configure SendGrid's HTTPS Mail Send API:
+
+| Variable | Purpose |
+|---|---|
+| `SENDGRID_API_KEY` | SendGrid API key with Mail Send permission |
+| `SENDGRID_FROM` | Verified SendGrid sender email |
+
+Verify the sender in SendGrid before sending mail. Store the API key only in Railway variables or another secret manager; never commit it to GitHub or documentation. If `SENDGRID_API_KEY` is set, SpendWise uses the SendGrid HTTPS API for OTP and password-reset emails. SMTP variables remain optional fallbacks.
+
 ## Android/PWA Installation
 
 SpendWise is installable as an Android PWA:
